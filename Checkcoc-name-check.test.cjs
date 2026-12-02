@@ -1,0 +1,21 @@
+const assert=require('node:assert/strict'),X=require('./NPI_Lens_xlsx.min.js'),N=require('./Checkcoc-name-check.js');
+function wb(rows){const w=X.utils.book_new();X.utils.book_append_sheet(w,X.utils.aoa_to_sheet(rows),'COC');return w}
+const file='JH FC-BGA 35X35 4.54T_KYEC_COC260929 copy.xls';
+let a=N.inspectWorkbook(wb([['DESCRIPTION',null,'J/H FC-BGA 35X35 4.54T']]),X,file);assert.equal(a.status,'match');assert.equal(a.fields[0].cell,'C1');
+a=N.inspectWorkbook(wb([['DESCRIPTION','J/L FBGA 25X25 1.39T']]),X,file);assert.equal(a.status,'mismatch');assert.equal(a.issues[0].cell,'B1');assert.equal(a.issues[0].severity,'error');
+a=N.inspectWorkbook(wb([['DESCRIPTION','JH FC-BGA 35X35 4.54T'],['PRODUCT','J/L FBGA 25X25 1.39T']]),X,file);assert.equal(a.status,'mismatch');assert.equal(a.fields.length,2);
+a=N.inspectWorkbook(wb([['DESCRIPTION','KH BG98X94 5.86 0102 12']]),X,'KH BG98X94 5.86 0102 12_TSMC_COC261105.xlsx');assert.equal(a.status,'match');
+a=N.inspectWorkbook(wb([['DESCRIPTION','KH BG98X94 5.86 102 12']]),X,'KH BG98X94 5.86 0102 12_TSMC_COC261105.xlsx');assert.equal(a.status,'mismatch');
+a=N.inspectWorkbook(wb([['DESCRIPTION','KX BG70.6X70 3.38 0104 9']]),X,'SCKKX BG70.6X70 3.38 0104 9-063026.XLS');assert.equal(a.status,'review');
+a=N.inspectWorkbook(wb([['Material','TX BG7.5X11 1.16 1021 22','Material No.','420-500013']]),X,'MTB_1065309_420-500013_20261104_A_01.xlsx');assert.equal(a.status,'review');assert.equal(a.identifierMatches.length,1);
+a=N.inspectWorkbook(wb([['Ref Supplier Specs','Part Desc.'],[],['J/A MEMS 3X3 2.22T']]),X,'JA MEMS 3X3 2.22T_JSCC_COC260917.xlsx');assert.equal(a.status,'match');assert.equal(a.fields[0].cell,'A3');
+a=N.inspectWorkbook(wb([['OUTGOING INSPECTION REPORT(J/L TQFP 12X12 1.0T)']]),X,'JL TQFP 12X12 1.0T_Microchip_COC261027.xls');assert.equal(a.status,'match');
+a=N.inspectWorkbook(wb([['ITEM','LSL','USL'],['X',1,2]]),X,file);assert.equal(a.status,'review');assert.equal(a.issues[0].kind,'제품명 미인식');
+a=N.inspectPdf('CERTIFICATE\nDESCRIPTION J/H FC-BGA 35X35 4.54T\nPRODUCT JH FC-BGA 35X35 4.54T  DAEWON PART NO TR204063',file.replace('.xls','.pdf'));assert.equal(a.status,'match');assert.equal(a.fields[1].value,'JH FC-BGA 35X35 4.54T');
+a=N.inspectPdf('DESCRIPTION J/L FBGA 25X25 1.39T\nPRODUCT J/L FBGA 25X25 1.39T DAEWON PART NO TR204063',file.replace('.xls','.pdf'));assert.equal(a.status,'mismatch');assert.equal(a.issues.length,2);assert.equal(a.issues[1].line,2);
+assert.equal(N.canonical('J/L LGA 3.50X3.50 1.450T'),N.canonical('JL LGA 3.5X3.5 1.45T'));
+const numeric={checks:[{}],issues:[],status:'pass'};N.mergeResult(numeric,a);assert.equal(numeric.status,'error');
+console.log('Filename identity: Excel/PDF matches, mismatches, multiple fields, aliases, metadata, IDs, partial names and leading zeros passed');
+a=N.inspectWorkbook(wb([['DESCRIPTION','JH FC-BGA 35X35 4.54T'],['DAEWON PART NO.','TR204063']]),X,'TR204063_COC260929.xls');assert.equal(a.status,'review');assert(a.identifierMatches.length);
+a=N.inspectWorkbook(wb([['DESCRIPTION','JH FC-BGA 35X35 4.54T']]),X,'COC260929.pdf');assert.equal(a.status,'review');
+console.log('Identifier-only and generic report filenames remain pending');
