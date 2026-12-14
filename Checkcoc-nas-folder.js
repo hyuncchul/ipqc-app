@@ -1,0 +1,15 @@
+(function(){
+'use strict';
+const el=id=>document.getElementById(id);let entries=null,root=null,scanning=false;
+window.CheckcocNAS={get entries(){return entries},refresh:async()=>{if(root)await scan()}};
+function db(){return new Promise((resolve,reject)=>{const r=indexedDB.open('checkcoc-nas',1);r.onupgradeneeded=()=>r.result.createObjectStore('handles');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}
+async function remember(handle){try{const d=await db(),t=d.transaction('handles','readwrite');t.objectStore('handles').put(handle,'shipment');await new Promise((r,j)=>{t.oncomplete=r;t.onerror=j});d.close()}catch{}}
+async function restore(){try{const d=await db(),t=d.transaction('handles'),r=t.objectStore('handles').get('shipment');root=await new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=no});d.close();if(root)el('nasStatus').textContent='이전에 선택한 NAS 폴더가 있습니다. NAS 폴더 다시 읽기를 눌러 연결하세요.';}catch{}}
+function status(text){el('nasStatus').textContent=text;}
+async function walk(dir,path,out,inATK=false){const atk=inATK||/Amkor\s*\(ATK\)/i.test(dir.name);for await(const [name,h] of dir.entries()){if(name.startsWith('.')||/注意事項|可用格式/.test(name))continue;const p=path+'/'+name;if(h.kind==='directory'){if(atk||/Amkor\s*\(ATK\)|^QA$|COC|shipment record|出貨紀錄/i.test(name))await walk(h,p,out,atk);}else if(atk&&/\.xlsx?$/i.test(name)&&!/^~\$/.test(name)&&/_ATK\s*[345]?_/i.test(name))out.push({name,path:p,getFile:()=>h.getFile()});}}
+async function scan(){if(!root||scanning)return;scanning=true;el('nasConnect').disabled=true;el('nasRefresh').disabled=true;status('NAS의 ATK COC 목록을 읽고 있습니다…');try{const permission=await root.queryPermission({mode:'read'});if(permission!=='granted'&&await root.requestPermission({mode:'read'})!=='granted')throw Error();const files=[];await walk(root,root.name,files);entries=files;status('NAS ATK 기준 폴더 연결 완료 · '+files.length+'개 COC · 검사 전 목록을 다시 읽어 최신 기록을 반영하세요.');document.dispatchEvent(new Event('checkcoc-nas-change'));}catch{entries=null;status('NAS 폴더를 읽지 못했습니다. NAS 연결 및 폴더 접근 권한을 확인하세요.');}finally{scanning=false;el('nasConnect').disabled=false;el('nasRefresh').disabled=false;}}
+el('nasConnect').onclick=async()=>{if(!window.showDirectoryPicker){el('nasDirectoryFiles').click();return}try{const selected=await showDirectoryPicker({mode:'read',id:'checkcoc-shipment'});root=selected;await remember(root);await scan();}catch(e){if(e.name!=='AbortError')status('NAS 폴더 연결에 실패했습니다.');}};
+el('nasRefresh').onclick=async()=>{if(root)await scan();else el('nasConnect').click()};
+el('nasDirectoryFiles').onchange=e=>{const files=[...e.target.files];entries=files.filter(f=>/Amkor\s*\(ATK\)/i.test(f.webkitRelativePath)&&/_ATK\s*[345]?_/i.test(f.name)&&/\.xlsx?$/i.test(f.name)&&!/注意事項|可用格式/.test(f.webkitRelativePath)).map(f=>({name:f.name,path:f.webkitRelativePath,getFile:async()=>f}));status('NAS ATK 기준 폴더 연결 완료 · '+entries.length+'개 COC · 최신 기록 반영 시 폴더를 다시 선택하세요.');document.dispatchEvent(new Event('checkcoc-nas-change'));e.target.value='';};
+restore();
+})();
