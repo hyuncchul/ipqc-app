@@ -32,3 +32,14 @@ const lazy=[];lazy.forCustomer=async c=>{assert.equal(c,'KYEC');const e=entry('2
 const wrong=entry('261213',{customer:'ASE CL'});wrong.folder='ASE出貨紀錄PD';assert.equal((await F.inspect(book({customer:'ASE'}),X,name,[wrong])).status,'review');
 console.log('Customer routing: KYEC, TSMC, Micron, ASE sites, ATK and GUC; ambiguous folders, unknown customers, wrong-site references and lazy NAS reads passed');
 })().catch(e=>{console.error(e);process.exitCode=1});
+(async()=>{
+function variant(day,product,{customer='KYEC',label='DIMENSION',lastModified=0,filename}={}){const w=book({customer,label});w.Sheets.COC.B2.v=product;const b=X.write(w,{type:'buffer',bookType:'xlsx'});return {name:filename||`${product}_KYEC_COC${day}.xls`,path:`KYEC出貨紀錄PD/2026/20${day}出貨/${filename||product+'.xls'}`,folder:'KYEC出貨紀錄PD',getFile:async()=>({size:b.length,lastModified,arrayBuffer:async()=>b})}}
+const upload='JL FBGA 12X12_KYEC_COC261214.xls',input=book({customer:'KYEC'});
+let r=await F.inspect(input,X,upload,[variant('261213','DIFFERENT 25X25'),variant('261201','JL FBGA 12X12',{filename:'unusual-reference-name.xls'})]);assert.equal(r.referenceMode,'same-item');assert.equal(r.status,'match');assert(r.reference.includes('unusual-reference-name'));
+r=await F.inspect(input,X,upload,[variant('261201','OTHER 10X10'),variant('261213','OTHER 20X20')]);assert.equal(r.referenceMode,'customer-latest');assert(r.reference.includes('261213'));assert.equal(r.status,'review');assert(r.issues.some(x=>x.message.includes('동일 아이템')));
+r=await F.inspect(input,X,upload,[variant('261213','OTHER 20X20',{label:'SPECIFICATION'})]);assert(r.issues.some(x=>x.cell==='B6'));
+r=await F.inspect(input,X,upload,[variant('261213','OTHER 20X20',{customer:'TSMC'}),variant('261201','OTHER 10X10')]);assert(r.reference.includes('261201'));
+r=await F.inspect(input,X,upload,[variant('261213','OTHER 10X10',{lastModified:1}),variant('261213','OTHER 20X20',{lastModified:9})]);assert(r.reference.includes('OTHER 20X20'));
+r=await F.inspect(input,X,upload,[variant('261215','JL FBGA 12X12'),variant('261201','OTHER 10X10')]);assert.equal(r.referenceMode,'customer-latest');assert(r.reference.includes('261201'));
+console.log('Reference priority: older identical item before newer different item; nonstandard filenames, latest-customer fallback, modification-time tie break, wrong customers, future exclusion and format differences passed');
+})().catch(e=>{console.error(e);process.exitCode=1});
